@@ -1,0 +1,182 @@
+#!/usr/bin/bash -p
+# DNS Auto Changer • Fedora KDE
+set -uo pipefail
+umask 077
+export LC_ALL=C PATH=/usr/bin:/usr/sbin:/bin:/sbin
+unset CDPATH
+SELF=$(readlink -f -- "$0") || exit 1
+APP=/usr/local/bin/dns-auto-changer
+BASE=/var/lib/dns-auto-changer
+LOG=/var/log/dns-auto-changer.log
+if [[ $SELF == "$APP" ]]; then
+    LIB=/usr/local/lib/dns-auto-changer
+    CONF=/etc/dns-auto-changer
+else
+    LIB=${SELF%/*}/lib
+    CONF=${SELF%/*}
+fi
+STATE=$BASE
+if (( EUID != 0 )); then
+    STATE=${XDG_STATE_HOME:-$HOME/.local/state}/dns-auto-changer
+    LOG=$STATE/history.log
+fi
+
+usage() {
+    cat <<'HELP'
+DNS Auto Changer • Fedora KDE
+  --gui                      Abre o menu do KDE como usuário comum.
+  --benchmark [classic|dot|doh]  Mede e classifica sem alterar a rede.
+  --status                   Exibe conexão, DNS e última medição.
+  --auto                     Mede em silêncio e respeita AUTO_APPLY.
+  --apply ID|fastest         Aplica o provedor escolhido ou o melhor elegível.
+  --restore                  Restaura o backup original da conexão.
+  --dhcp                     Reativa DNS automático (DHCP/RA).
+  --schedule MINUTOS|off     Configura ou remove o agendamento do root.
+  --automatic on|off         Ativa ou desativa a aplicação automática.
+  --help                     Mostra esta ajuda.
+Exemplos
+  dns-auto-changer --benchmark dot
+  sudo dns-auto-changer --apply nextdns
+  sudo dns-auto-changer --restore
+Os comandos que gravam no sistema exigem root. Na interface, use o Polkit.
+HELP
+}
+
+now() { date '+%d/%m/%Y %I:%M:%S %p'; }
+log_event() {
+    [[ -d $STATE ]] || return 0
+    printf '%s [%s/%s] %s\n' "$(now)" "${UUID:-sistema}" "${PROTO:--}" "$*" >>"$LOG"
+}
+fail() { printf '%s\n' "$*" >&2; log_event "ERRO $*" || :; return 1; }
+records() { python3 -I "$LIB/records.py" "$@"; }
+cleanup() {
+    if [[ ${PENDING:-no} == yes ]]; then rollback; fi
+    rm -rf -- "$WORK"
+}
+take_lock() {
+    exec {LOCK_FD}<"$SELF" || return 1
+    flock -n "$LOCK_FD" || { fail "Outra operação está em andamento."; return 1; }
+}
+unlock() { exec {LOCK_FD}<&-; }
+need_root() {
+    (( EUID == 0 )) && [[ $SELF == "$APP" ]] ||
+        fail "Use o executável instalado com privilégios administrativos."
+}
+valid_interval() { [[ $1 =~ ^(1|2|3|4|5|6|10|12|15|20|30|60)$ ]]; }
+declare -A CFG NAMES CATS IPS TLS HTTPS
+load_settings() {
+    local key val line title category ips tls https
+    CFG=() NAMES=() CATS=() IPS=() TLS=() HTTPS=()
+    while IFS= read -r line || [[ -n $line ]]; do
+        [[ $line =~ ^[[:space:]]*(#|$) ]] && continue
+        [[ $line =~ ^([A-Z0-9_]+)=([a-z0-9]+)$ ]] || return 1
+        key=${BASH_REMATCH[1]} val=${BASH_REMATCH[2]}
+        [[ ! -v CFG[$key] ]] || return 1
+        case $key in
+            BENCHMARK_INTERVAL) valid_interval "$val" || return 1 ;;
+            QUERIES_PER_SERVER) [[ $val =~ ^([2468]|[1-9][02468]|100)$ ]] || return 1 ;;
+            QUERY_TIMEOUT) [[ $val =~ ^([1-9]|[12][0-9]|30)$ ]] || return 1 ;;
+            MIN_IMPROVEMENT_PERCENT|MAX_FAILURE_PERCENT)
+                [[ $val =~ ^(0|[1-9][0-9]?|100)$ ]] || return 1 ;;
+            MIN_IMPROVEMENT_MS) [[ $val =~ ^(0|[1-9][0-9]{0,4})$ ]] || return 1 ;;
+            DNS_PROTOCOL) [[ $val =~ ^(classic|dot|doh)$ ]] || return 1 ;;
+            PROVIDER_CATEGORY) [[ $val =~ ^(all|none|security|privacy|content|custom|isp)$ ]] || return 1 ;;
+            PROTECT_VPN|PROTECT_PRIVATE_DNS|ALLOW_FILTER_DOWNGRADE|AUTO_APPLY|IPV4_ENABLED|IPV6_ENABLED|ALLOW_GLOBAL_NEXTDNS)
+                [[ $val == true || $val == false ]] || return 1 ;;
+            *) return 1 ;;
+        esac
+        CFG[$key]=$val
+    done <"$CONF/config.conf" || return 1
+    (( ${#CFG[@]} == 15 )) || return 1
+    [[ ${CFG[IPV4_ENABLED]} == true || ${CFG[IPV6_ENABLED]} == true ]] || return 1
+    PROTO=${CFG[DNS_PROTOCOL]}
+    local files=("$CONF/providers.conf")
+    if [[ -r $CONF/providers.private.conf ]]; then files+=("$CONF/providers.private.conf"); fi
+    records providers "${files[@]}" >"$WORK/providers" || return 1
+    while IFS='|' read -r key title category ips tls https; do
+        NAMES[$key]=$title CATS[$key]=$category IPS[$key]=$ips TLS[$key]=$tls HTTPS[$key]=$https
+    done <"$WORK/providers"
+    NAMES[dhcp]="Operadora (DHCP/RA)" CATS[dhcp]=isp TLS[dhcp]=- HTTPS[dhcp]=-
+    NAMES[current]="DNS atual" CATS[current]=current
+    NAMES[global]="DNS global atual" CATS[global]=current
+    return 0
+}
+
+# shellcheck source=lib/network.sh
+source "$LIB/network.sh"
+# shellcheck source=lib/benchmark.sh
+source "$LIB/benchmark.sh"
+# shellcheck source=lib/interface.sh
+source "$LIB/interface.sh"
+
+main() {
+    local action=${1:---gui} arg=${2:-} rc
+    case $action in
+        --help|-h) usage; return ;;
+        --benchmark) (( $# <= 2 )) && [[ $arg =~ ^(classic|dot|doh)?$ ]] || return 2 ;;
+        --apply|--schedule|--automatic) (( $# == 2 )) || return 2 ;;
+        --restore) (( $# <= 2 )) && { [[ -z $arg ]] || valid_uuid "$arg"; } || return 2 ;;
+        --auto|--gui|--dhcp|--status) (( $# <= 1 )) || return 2 ;;
+        *) usage >&2; return 2 ;;
+    esac
+    case $action in
+        --gui|--benchmark|--status) ;;
+        *) need_root || return 1 ;;
+    esac
+    WORK=$(mktemp -d /tmp/dns-auto-changer.XXXXXXXXXX) || return 1
+    trap cleanup EXIT
+    trap 'exit 130' INT TERM HUP
+    mkdir -p -- "$STATE" || return 1
+    if [[ $action == --schedule && $arg == off ]]; then
+        CFG[BENCHMARK_INTERVAL]=30
+        take_lock && schedule off
+        return
+    fi
+    load_settings || { fail "Verifique config.conf e providers.conf."; return 1; }
+    [[ $action != --gui ]] || { gui; return; }
+    [[ $action == --status ]] || take_lock || return 1
+    case $action in
+        --schedule) schedule "$arg"; return ;;
+        --automatic) set_automatic "$arg"; return ;;
+    esac
+    detect_network
+    rc=$?
+    if (( rc != 0 )); then
+        if (( rc == 2 )); then
+            log_event "Sem conexão Wi-Fi ou Ethernet com rota padrão."
+            [[ $action == --auto ]] && return 0
+            echo "Sem conexão Wi-Fi ou Ethernet com rota padrão." >&2
+        else
+            fail "Não foi possível examinar a rede e o resolved."
+        fi
+        return 1
+    fi
+    case $action in
+        --status) show_status; last_report ;;
+        --benchmark) PROTO=${arg:-$PROTO}; benchmark && cat "$WORK/report" ;;
+        --auto) automatic ;;
+        --apply)
+            [[ $arg =~ ^[a-z][a-z0-9_]{0,30}$ ]] && [[ $arg == fastest || -v IPS[$arg] ]] ||
+                { fail "Provedor inválido."; return 1; }
+            check_policy manual || return 1
+            if [[ $arg == fastest ]]; then
+                if ! benchmark || ! pick_winner manual; then fail "Nenhum vencedor elegível."; return 1; fi
+            else
+                if ! benchmark "$arg" || ! pick_winner manual "$arg"; then
+                    fail "Nenhum IP estável do provedor em $PROTO."; return 1
+                fi
+            fi
+            apply_provider "$WINNER" manual "$WIN_IPS" ;;
+        --restore)
+            [[ -z $arg || $arg == "$UUID" ]] || { fail "Outra conexão está ativa."; return 1; }
+            restore_original ;;
+        --dhcp) check_policy dhcp && change_dns dhcp ;;
+    esac
+}
+
+if [[ ${1:-} == --auto ]]; then
+    main "$@" </dev/null >/dev/null 2>&1
+else
+    main "$@"
+fi
+

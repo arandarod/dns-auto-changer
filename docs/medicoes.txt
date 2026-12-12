@@ -1,0 +1,96 @@
+12/12/2026 04:05:38 PM • dot
+Vencedor (dot) AdGuard DNS • 17.599 ms • IP 94.140.15.15
+Reserva do mesmo provedor • 94.140.14.14
+Candidato automático • AdGuard DNS • 94.140.15.15,94.140.14.14
+
+dot • medianas e média em ms • T/I/E = timeout/inválida/erro
+#   Provedor                  Endereço                  Cache  Reduzido    Média   Falhas  T/I/E
+1   AdGuard DNS               94.140.15.15              16.527    18.671    17.599     0.0%  0/0/0  [adguard]
+2   Google Public DNS         8.8.4.4                   17.657    21.073    19.365     0.0%  0/0/0  [google]
+3   CleanBrowsing Family      185.228.168.168           16.638    23.007    19.823     0.0%  0/0/0  [clean_family]
+4   OpenDNS                   208.67.220.220            18.825    22.580    20.703     0.0%  0/0/0  [opendns]
+5   OpenDNS                   208.67.222.222            19.806    22.981    21.393     0.0%  0/0/0  [opendns]
+6   CleanBrowsing Security    185.228.168.9             20.364    23.448    21.906     0.0%  0/0/0  [clean]
+7   Cloudflare                1.1.1.1                   20.526    29.166    24.846     0.0%  0/0/0  [cloudflare]
+•* DNS global atual          45.90.30.0                23.062    27.471    25.267     0.0%  0/0/0  [global]
+8   Google Public DNS         8.8.8.8                   23.823    26.987    25.405     0.0%  0/0/0  [google]
+9   NextDNS                   45.90.30.0                23.489    27.811    25.650     0.0%  0/0/0  [nextdns]
+• DNS global atual          45.90.28.0                25.774    29.362    27.568     0.0%  0/0/0  [global]
+10  Quad9                     149.112.112.112           26.302    29.271    27.787     0.0%  0/0/0  [quad9]
+11  Cloudflare                1.0.0.1                   24.882    33.631    29.256     0.0%  0/0/0  [cloudflare]
+12  Quad9                     9.9.9.9                   25.857    33.944    29.901     0.0%  0/0/0  [quad9]
+13  NextDNS                   45.90.28.0                27.782    34.790    31.286     0.0%  0/0/0  [nextdns]
+14  AdGuard DNS               94.140.14.14             128.405   100.245   114.325     0.0%  0/0/0  [adguard]
+15  CleanBrowsing Security    185.228.169.9            150.183   155.996   153.089     0.0%  0/0/0  [clean]
+16  CleanBrowsing Family      185.228.169.168          151.132   156.204   153.668     0.0%  0/0/0  [clean_family]
+×  Control D                 76.76.2.0                      -         -         -   100.0%  0/0/10  [controld]
+×  Control D                 76.76.10.0                     -         -         -   100.0%  0/0/10  [controld]
+×* DNS atual                 [roteador]                    -         -         -   100.0%  0/0/10  [current]
+× instável, excluído   • referência   * em uso pelo resolved
+
+12/12/2026 04:05:50 PM • doh
+Vencedor (doh) CleanBrowsing Family • 17.708 ms • IP 185.228.168.168
+Reserva do mesmo provedor • 185.228.169.168
+Candidato automático • CleanBrowsing Family • 185.228.168.168,185.228.169.168
+
+doh • medianas e média em ms • T/I/E = timeout/inválida/erro
+#   Provedor                  Endereço                  Cache  Reduzido    Média   Falhas  T/I/E
+1   CleanBrowsing Family      185.228.168.168           15.939    19.477    17.708     0.0%  0/0/0  [clean_family]
+2   OpenDNS                   208.67.220.220            17.281    21.362    19.322     0.0%  0/0/0  [opendns]
+3   Quad9                     149.112.112.112           17.153    25.126    21.140     0.0%  0/0/0  [quad9]
+4   Control D                 76.76.10.0                20.223    22.892    21.558     0.0%  0/0/0  [controld]
+5   AdGuard DNS               94.140.15.15              20.704    22.747    21.726     0.0%  0/0/0  [adguard]
+6   Cloudflare                1.0.0.1                   19.186    24.273    21.730     0.0%  0/0/0  [cloudflare]
+7   NextDNS                   45.90.30.0                19.411    24.265    21.838     0.0%  0/0/0  [nextdns]
+8   CleanBrowsing Security    185.228.168.9             21.479    23.546    22.512     0.0%  0/0/0  [clean]
+9   OpenDNS                   208.67.222.222            21.703    25.150    23.427     0.0%  0/0/0  [opendns]
+10  Quad9                     9.9.9.9                   18.101    29.462    23.782     0.0%  0/0/0  [quad9]
+11  AdGuard DNS               94.140.14.14              21.870    26.179    24.024     0.0%  0/0/0  [adguard]
+12  Control D                 76.76.2.0                 23.356    27.231    25.294     0.0%  0/0/0  [controld]
+13  Google Public DNS         8.8.4.4                   25.449    28.007    26.728     0.0%  0/0/0  [google]
+14  Google Public DNS         8.8.8.8                   27.325    27.337    27.331     0.0%  0/0/0  [google]
+15  Cloudflare                1.1.1.1                   23.818    31.419    27.619     0.0%  0/0/0  [cloudflare]
+16  NextDNS                   45.90.28.0                28.128    32.520    30.324     0.0%  0/0/0  [nextdns]
+17  CleanBrowsing Family      185.228.169.168          139.186   144.436   141.811     0.0%  0/0/0  [clean_family]
+18  CleanBrowsing Security    185.228.169.9            149.748   154.748   152.248     0.0%  0/0/0  [clean]
+
+dot • medianas e média em ms • T/I/E = timeout/inválida/erro
+#   Provedor                  Endereço                  Cache  Reduzido    Média   Falhas  T/I/E
+•* DNS global atual          45.90.30.0                20.258    23.540    21.899     0.0%  0/0/0  [global]
+• DNS global atual          45.90.28.0                21.512    25.490    23.501     0.0%  0/0/0  [global]
+×* DNS atual                 [roteador]                    -         -         -   100.0%  0/0/10  [current]
+× instável, excluído   • referência   * em uso pelo resolved
+
+12/12/2026 04:06:12 PM • classic
+Vencedor (classic) OpenDNS • 22.381 ms • IP 208.67.222.222
+Reserva do mesmo provedor • 208.67.220.220
+Candidato automático • OpenDNS • 208.67.222.222,208.67.220.220
+
+classic • medianas e média em ms • T/I/E = timeout/inválida/erro
+#   Provedor                  Endereço                  Cache  Reduzido    Média   Falhas  T/I/E
+1   OpenDNS                   208.67.222.222            19.261    25.502    22.381     0.0%  0/0/0  [opendns]
+2   Operadora (DHCP/RA)       [roteador]               20.927    24.488    22.707     0.0%  0/0/0  [dhcp]
+3   AdGuard DNS               94.140.14.14              21.450    24.155    22.802     0.0%  0/0/0  [adguard]
+4   NextDNS                   45.90.30.0                20.724    25.172    22.948     0.0%  0/0/0  [nextdns]
+5   CleanBrowsing Family      185.228.168.168           25.833    20.817    23.325     0.0%  0/0/0  [clean_family]
+6   Cloudflare                1.0.0.1                   23.572    23.425    23.498     0.0%  0/0/0  [cloudflare]
+7   OpenDNS                   208.67.220.220            20.735    26.750    23.742     0.0%  0/0/0  [opendns]
+8   AdGuard DNS               94.140.15.15              20.975    26.653    23.814     0.0%  0/0/0  [adguard]
+9   NextDNS                   45.90.28.0                20.403    27.290    23.846     0.0%  0/0/0  [nextdns]
+10  CleanBrowsing Security    185.228.168.9             21.864    26.019    23.942     0.0%  0/0/0  [clean]
+11  Control D                 76.76.2.0                 24.129    25.457    24.793     0.0%  0/0/0  [controld]
+12  Cloudflare                1.1.1.1                   24.081    26.453    25.267     0.0%  0/0/0  [cloudflare]
+13  Google Public DNS         8.8.4.4                   23.801    27.194    25.497     0.0%  0/0/0  [google]
+14  Google Public DNS         8.8.8.8                   23.677    27.321    25.499     0.0%  0/0/0  [google]
+15  Quad9                     9.9.9.9                   20.600    33.966    27.283     0.0%  0/0/0  [quad9]
+16  Quad9                     149.112.112.112           24.243    32.152    28.198     0.0%  0/0/0  [quad9]
+17  CleanBrowsing Security    185.228.169.9            147.791   151.241   149.516     0.0%  0/0/0  [clean]
+18  CleanBrowsing Family      185.228.169.168          147.853   152.981   150.417     0.0%  0/0/0  [clean_family]
+×  Control D                 76.76.10.0                24.793    26.690    25.741    80.0%  8/0/0  [controld]
+
+dot • medianas e média em ms • T/I/E = timeout/inválida/erro
+#   Provedor                  Endereço                  Cache  Reduzido    Média   Falhas  T/I/E
+• DNS global atual          45.90.28.0                23.184    28.455    25.820     0.0%  0/0/0  [global]
+•* DNS global atual          45.90.30.0                24.544    28.458    26.501     0.0%  0/0/0  [global]
+×* DNS atual                 [roteador]                    -         -         -   100.0%  0/0/10  [current]
+× instável, excluído   • referência   * em uso pelo resolved

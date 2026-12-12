@@ -1,0 +1,117 @@
+#!/usr/bin/bash
+# Os únicos dados graváveis são arquivos criados pelo próprio teste em $FIX.
+set -eu
+original=$PWD
+cd "${FIX:?}"
+id=11111111-2222-3333-4444-555555555555
+prop() { awk -F: -v key="$1" '$1==key {print substr($0,length(key)+2)}' profile; }
+case ${0##*/} in
+    nmcli)
+        shift 5
+        case "$*" in
+            "-f UUID,TYPE,DEVICE,STATE connection show --active")
+                if [[ -f vpn ]]; then echo "abc:wireguard:wg0:activated"; fi
+                if [[ ! -f offline ]]; then echo "$id:$(cat type):eth0:activated"; fi ;;
+            "-g GENERAL.DEFAULT,GENERAL.DEFAULT6 connection show uuid $id")
+                echo yes; if [[ -f v6 ]]; then echo yes; else echo no; fi ;;
+            "-g GENERAL.CON-UUID device show eth0") echo "$id" ;;
+            "-f connection"*|"-f ipv4.dns,"*) cat profile ;;
+            "-f DHCP4."*) echo 'DHCP4.OPTION[3]:domain_name_servers = 192.168.1.1' ;;
+            "connection modify uuid $id "*)
+                echo "$*" >>changes
+                shift 4
+                while (( $# )); do
+                    case "$1" in
+                        ipv[46].dns|ipv[46].dns-priority|ipv[46].ignore-auto-dns|ipv[46].dns-search|connection.dns-over-tls) ;;
+                        *) exit 20 ;;
+                    esac
+                    awk -v k="$1" -v v="$2" -F: '$1==k {$0=k":"v} {print}' profile >temp
+                    mv temp profile; shift 2
+                done ;;
+            'device reapply eth0') echo reapply >> changes ;;
+            *) echo "nmcli inesperado $*" >&2; exit 1 ;;
+        esac ;;
+    resolvectl)
+        if [[ $* == "-j status" ]]; then
+            v=$(prop ipv4.dns)
+            v=${v:-192.168.1.1}
+            if [[ $(prop connection.dns-over-tls) == 0 ]]; then tls=no; else tls=yes; fi
+            printf '[{"resolvConfMode":"stub","dnsOverTLS":"yes","servers":[{"addressString":"45.90.28.0","name":"%s"}]},' "$(cat sni)"
+            printf '{"ifname":"eth0","dnsOverTLS":"%s","defaultRoute":true,' "$tls"
+            if [[ -f split ]]; then printf '"searchDomains":[{"domain":"corp.test","routeOnly":true}],'; fi
+            active=${v%%,*}
+            if [[ -f active ]]; then active=$(cat active); fi
+            printf '"currentServer":{"addressString":"%s"},"servers":[' "${active%%#*}"
+            sep=''
+            IFS=, read -ra ips <<< "$v"
+            for ip in "${ips[@]}"; do
+                printf '%s{"addressString":"%s"' "$sep" "${ip%%#*}"
+                if [[ $ip == *'#'* ]]; then printf ',"name":"%s"' "${ip#*#}"; fi
+                printf '}'; sep=,
+            done
+            echo ']}]'
+        elif [[ $* == *"query www.google.com." ]]; then
+            [[ ! -f invalid ]]
+        else
+            echo 'tentativa de alterar resolved' >>forbidden; exit 9
+        fi ;;
+    ip) echo 'eth0 UP' ;;
+    busctl) echo 's "systemd-resolved"' ;;
+    getent|sleep) exit 0 ;;
+    dig)
+        echo "$*" >>batches
+        seq=0
+        while read -r target name _ options; do
+            (( ++seq ))
+            echo "$target" >>diglog
+            transport=UDP
+            if [[ $options == *'+tls '* ]]; then
+                [[ "$*" == *'+keepopen'* && $options == *'+tls-ca'* ]] || exit 10
+                transport=TLS
+            fi
+            case "$target" in
+                @1.1.1.1) time=10000 ;;
+                @1.0.0.1) time=12000 ;;
+                @8.8.8.8) time=20000 ;;
+                @8.8.4.4) time=24000 ;;
+                @192.168.1.1) time=$(cat latency) ;;
+                *) time=35000 ;;
+            esac
+            if [[ $target == @1.1.1.1 && -f slow ]]; then time=310000; fi
+            if [[ $target == @1.0.0.1 && -f slow_backup ]]; then time=300000; fi
+            if [[ ( -f timeout && $target == @1.1.1.1 ) || ( -f fail_current && $target == @192.168.1.1 ) ]]; then
+                echo ';; communications error: timed out'
+                echo ';; no servers could be reached'
+                continue
+            fi
+            if [[ -f unreachable && $target == @8.8.4.4 ]]; then echo ';; no servers could be reached'; continue; fi
+            if [[ -f junk && $target == @1.0.0.1 ]]; then echo ';; MSG SIZE  rcvd: 4'; continue; fi
+            if (( seq == 1 )); then time=800000; fi
+            echo ';; ->>HEADER<<- opcode: QUERY, status: NOERROR, id: 12'
+            echo ";$name IN A"
+            if [[ $name == www.* ]]; then
+                echo ';; flags: qr rd ra; QUERY: 1, ANSWER: 2, AUTHORITY: 0'
+                echo "$name 30 IN CNAME cdn.example.net."
+                echo 'cdn.example.net. 30 IN A 192.0.2.10'
+            else
+                echo ';; flags: qr rd ra; QUERY: 1, ANSWER: 0, AUTHORITY: 1'
+                echo 'example.com. 30 IN SOA ns.example.com. admin.example.com. 1 2 3 4 5'
+                time=$((time+2000))
+            fi
+            echo ";; Query time: $time usec"
+            echo ";; SERVER: $target ($transport)"
+            echo ';; MSG SIZE  rcvd: 120'
+        done ;;
+    curl)
+        echo curl >>curl_batches
+        cd "$original"
+        python3 -I "$FIX/doh_fixture.py" ;;
+
+    crontab)
+        if [[ $1 == -l ]]; then cat cron; else cp "$1" cron; fi ;;
+    systemctl)
+        if [[ $1 == is-active && $* != *crond* ]]; then [[ -f proxy ]]; fi
+        if [[ $1 == restart ]]; then touch proxy; elif [[ $1 == disable ]]; then rm -f proxy; fi ;;
+    dnscrypt-proxy) exit 0 ;;
+    *) exit 10 ;;
+esac

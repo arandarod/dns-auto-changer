@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=DNS Auto Changer
+Comment=Medir latência e gerenciar os servidores DNS da conexão
+Exec=/usr/local/bin/dns-auto-changer --gui
+TryExec=/usr/local/bin/dns-auto-changer
+Icon=preferences-system-network
+Terminal=false
+Categories=Settings;Qt;KDE;
+StartupNotify=true
