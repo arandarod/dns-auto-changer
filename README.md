@@ -101,7 +101,7 @@ O arquivo `/etc/dns-auto-changer/providers.conf` contém sete campos por linha, 
 | `google` | Sem filtro, [endereços](https://developers.google.com/speed/public-dns/docs/using) e [transportes](https://developers.google.com/speed/public-dns/docs/secure-transports) |
 | `quad9` | Segurança, [Quad9](https://docs.quad9.net/services/) |
 | `nextdns` | Endpoint público compartilhado, [código oficial NextDNS](https://github.com/nextdns/nextdns/blob/master/run.go). O perfil global aparece à parte. |
-| `clean`, `clean_family` | Filtro de segurança ou familiar, [CleanBrowsing](https://cleanbrowsing.org/filters/) |
+| `clean` | Filtro de segurança, [CleanBrowsing](https://cleanbrowsing.org/filters/) |
 | `adguard` | Publicidade e rastreamento, [AdGuard DNS](https://adguard-dns.io/en/public-dns.html) |
 | `opendns` | Política dependente de serviço/conta, [Cisco](https://umbrella.cisco.com/blog/enhancing-support-dns-encryption-with-dns-over-https) |
 | `controld` | Perfil gratuito p0 sem filtro, [Control D](https://docs.controld.com/docs/free-dns) |

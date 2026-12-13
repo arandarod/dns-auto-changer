@@ -4,6 +4,8 @@ Testes executados em 12/12/2026. Não houve instalação no sistema, gravação 
 
 ## Medições reais depois da correção
 
+Estas medições são históricas. O CleanBrowsing Family foi removido da lista padrão após os testes. O CleanBrowsing Security continua disponível.
+
 Cada rodada foi executada no Wi-Fi com IPv4, uma consulta de aquecimento descartada e dez medições por IP. Os números valem para esta rede e horário. As classificações são independentes por protocolo.
 
 | Horário local | Protocolo | Vencedor | IP | Cache (ms) | Cache reduzido (ms) | Nota (ms) |
