@@ -66,9 +66,10 @@ is_nextdns() {
 read_resolved() {
     local kind proto servers current
     resolvectl -j status | records resolved "$DEVICE" >"$WORK/resolved" || return 1
-    GLOBAL=- GLOBAL_PROTO=unknown GLOBAL_CURRENT=- LINK=- LINK_PROTO=unknown LINK_CURRENT=-
+    GLOBAL_ROOT=no GLOBAL=- GLOBAL_PROTO=unknown GLOBAL_CURRENT=- LINK=- LINK_PROTO=unknown LINK_CURRENT=-
     while IFS='|' read -r kind proto servers current; do
         case $kind in
+            route) GLOBAL_ROOT=yes ;;
             risk) RISK[$proto]=1 ;;
             link) LINK=$servers LINK_PROTO=$proto LINK_CURRENT=$current ;;
             global) GLOBAL=$servers GLOBAL_PROTO=$proto GLOBAL_CURRENT=$current ;;
@@ -113,6 +114,7 @@ detect_network() {
     [[ $mode == 's "systemd-resolved"' ]] || RISK[stub]=1
     if [[ $GLOBAL_PROTO == dot && $GLOBAL != - ]]; then is_nextdns "$GLOBAL" || NEXT_HOST=""; fi
 
+    if [[ $GLOBAL_ROOT == yes && -z $NEXT_HOST ]]; then RISK[split]=1; fi
     current_meta=$BASE/$UUID.managed
     if [[ -r $current_meta ]]; then
         IFS='|' read -r name method val key <"$current_meta" || return 1
@@ -143,6 +145,18 @@ detect_network() {
     return 0
 }
 
+nextdns_status() {
+    if [[ ! -v RISK[split] && ! -v RISK[root-route] && ! -v RISK[multiple] &&
+          ! -v RISK[stub] && ! -v RISK[vpn] && $LINK != - ]]; then
+        if [[ $GLOBAL_ROOT == yes ]]; then
+            echo 'NextDNS prioritário • rota global ~. para consultas comuns do sistema.'
+            return
+        fi
+        echo 'Consultas sem rota específica podem seguir em paralelo pelo enlace e pelo NextDNS.'
+    fi
+    echo 'O DNS do enlace pode responder fora dos filtros do NextDNS global.'
+}
+
 show_status() {
     local auto=desativada
     [[ ${CFG[AUTO_APPLY]} != true ]] || auto=ativada
@@ -154,10 +168,7 @@ show_status() {
     fi
     if [[ -n $NEXT_HOST ]]; then echo 'NextDNS detectado • perfil oculto • DoT'; fi
     if [[ $GLOBAL != - && -n $NEXT_HOST ]]; then
-        if [[ ! -v RISK[split] && ! -v RISK[root-route] && ! -v RISK[multiple] && $LINK != - ]]; then
-            echo 'Consultas sem rota específica podem seguir em paralelo pelo enlace e pelo NextDNS.'
-        fi
-        echo 'O DNS do enlace pode responder fora dos filtros do NextDNS global.'
+        nextdns_status
     fi
     printf 'Benchmark %s • aplicação automática %s • intervalo %s min\n' \
         "$PROTO" "$auto" "${CFG[BENCHMARK_INTERVAL]}"
@@ -239,14 +250,14 @@ rollback() {
     fi
 }
 prepare_change() {
-    local old_uuid=$UUID old_dev=$DEVICE old_profile old_global=$GLOBAL old_proto=$GLOBAL_PROTO old_link=$LINK
+    local old_uuid=$UUID old_dev=$DEVICE old_profile old_root=$GLOBAL_ROOT old_global=$GLOBAL old_proto=$GLOBAL_PROTO old_link=$LINK
     local old_current=$LINK_CURRENT old_v4=$V4 old_v6=$V6 old_dhcp=${IPS[dhcp]} old_protocol=$LINK_PROTO
     old_profile=$(<"$WORK/profile")
     detect_network || { fail "Conexão indisponível."; return 1; }
     if [[ ( $1 == auto && $LINK_CURRENT != "$old_current" ) ||
           $V4 != "$old_v4" || $V6 != "$old_v6" || ${IPS[dhcp]} != "$old_dhcp" ||
           $LINK_PROTO != "$old_protocol" || $UUID != "$old_uuid" || $DEVICE != "$old_dev" || $GLOBAL != "$old_global" ||
-          $GLOBAL_PROTO != "$old_proto" || $LINK != "$old_link" || $(<"$WORK/profile") != "$old_profile" ]]; then
+          $GLOBAL_ROOT != "$old_root" || $GLOBAL_PROTO != "$old_proto" || $LINK != "$old_link" || $(<"$WORK/profile") != "$old_profile" ]]; then
         fail "A conexão mudou durante a operação. Execute novamente."; return 1
     fi
     if [[ $1 != restore ]]; then
@@ -256,7 +267,7 @@ prepare_change() {
     mkdir -p -m 0700 "$CONNECTION" || return 1
     [[ -f $CONNECTION/original/data ]] || save_snapshot original || return 1
     save_snapshot rollback || return 1
-    PRE_GLOBAL=$GLOBAL PRE_GLOBAL_PROTO=$GLOBAL_PROTO
+    PRE_ROOT=$GLOBAL_ROOT PRE_GLOBAL=$GLOBAL PRE_GLOBAL_PROTO=$GLOBAL_PROTO
     log_event "DNS anterior $(plain_ips "$LINK") ($LINK_PROTO). Operação $1." || return 1
 }
 validate_change() {
@@ -266,7 +277,7 @@ validate_change() {
     for i in 1 2 3 4; do
         sleep 1
         on_same_link && read_resolved || continue
-        [[ $GLOBAL == "$PRE_GLOBAL" && $GLOBAL_PROTO == "$PRE_GLOBAL_PROTO" ]] || return 1
+        [[ $GLOBAL_ROOT == "$PRE_ROOT" && $GLOBAL == "$PRE_GLOBAL" && $GLOBAL_PROTO == "$PRE_GLOBAL_PROTO" ]] || return 1
         if [[ $mode == dhcp ]]; then
             [[ $LINK != - ]] || continue
         elif [[ $mode != restore ]]; then
@@ -280,7 +291,7 @@ validate_change() {
         if [[ $mode == dot || $mode == classic ]]; then
             local primary=${expected%%,*}
             read_resolved || continue
-            [[ $GLOBAL == "$PRE_GLOBAL" && $GLOBAL_PROTO == "$PRE_GLOBAL_PROTO" ]] || return 1
+            [[ $GLOBAL_ROOT == "$PRE_ROOT" && $GLOBAL == "$PRE_GLOBAL" && $GLOBAL_PROTO == "$PRE_GLOBAL_PROTO" ]] || return 1
             [[ $LINK == "$expected" && $LINK_PROTO == "$expected_tls" &&
                ( $LINK_CURRENT == - || $LINK_CURRENT == "${primary%%#*}" ) ]] || continue
         fi
@@ -360,7 +371,7 @@ change_dns() {
     else
         echo "DNS aplicado e validado para $DEVICE ($key, $mode) • $ips"
     fi
-    if [[ -n $NEXT_HOST ]]; then echo "NextDNS global preservado. O DNS do enlace pode contornar os filtros."; fi
+    if [[ -n $NEXT_HOST ]]; then nextdns_status; fi
 }
 apply_provider() {
     local key=$1 action=$2 ips=$3

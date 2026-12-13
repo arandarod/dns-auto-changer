@@ -105,7 +105,11 @@ reject "$app" --apply "\$(exit 1)"
 reject "$app" --benchmark other
 reject "$app" --schedule 0
 pass 'Configuração, IPs e argumentos inválidos'
-for protection in offline vpn split; do
+grep -q 'em paralelo' "$FIX/out"
+touch "$FIX/globalroot"
+"$app" --status >"$FIX/out"
+grep -q 'NextDNS prioritário' "$FIX/out"
+for protection in offline vpn split linkroot; do
     touch "$FIX/$protection"
     "$app" --auto
     rm "$FIX/$protection"
@@ -151,6 +155,7 @@ pass 'Ranking, leitura sem aplicação e detecção IPv6'
 touch "$FIX/slow_backup"
 "$app" --benchmark >"$FIX/results"
 grep -Fq 'Vencedor (dot) Cloudflare • 11.000 ms • IP 1.1.1.1' "$FIX/results"
+grep -q "NextDNS prioritário" "$FIX/results"
 grep -Fq '301.000' "$FIX/results"
 rm "$FIX/slow_backup"
 pass 'O IP lento não altera a nota do primário'
@@ -181,6 +186,7 @@ grep -q 'connection.dns-over-tls:2' "$FIX/profile"
 [[ ! -e $FIX/forbidden ]]
 reject grep -R -q a1b2c3 "$base" "$log" "$FIX/out" "$FIX/results"
 cp "$back/original/data" "$FIX/first"
+rm "$FIX/globalroot"
 pass 'Troca automática no ambiente reduzido do Cron, sem modificar o NextDNS global'
 touch "$FIX/slow_backup"
 : >"$FIX/diglog"

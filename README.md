@@ -2,7 +2,7 @@
 
 Aplicativo em Bash para Fedora 45 KDE com NetworkManager e systemd-resolved. Mede o desempenho dos provedores na sua conexão, classifica os resultados e, quando solicitado, configura o DNS de um perfil Wi-Fi ou Ethernet. A interface usa KDialog. O modo automático funciona sem sessão gráfica.
 
-**O NextDNS global continua em DoT com o perfil existente. Os filtros podem ser contornados.** O DNS aplicado à conexão também pode receber consultas e responder primeiro. Um provedor diferente não herda as regras do NextDNS. O programa não grava em `resolved.conf`, nos seus complementos nem em `/etc/resolv.conf`. Veja a [precedência observada no Fedora](docs/precedencia.md).
+**DNS privado com NextDNS.** O benchmark e a troca no NetworkManager podem continuar ativos enquanto as consultas comuns do sistema usam o NextDNS global via DoT. Sem prioridade, o enlace pode responder primeiro e contornar os filtros. Veja [como ativar e verificar a prioridade](docs/precedencia.md).
 
 ## Começar
 

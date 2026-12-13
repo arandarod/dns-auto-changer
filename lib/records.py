@@ -71,9 +71,9 @@ def resolved(device):
             print("risk|stub")
         if link.get("searchDomains"):
             domains = link["searchDomains"]
-            if kind == "link" and all(d.get("routeOnly") and d.get("domain") in ("", ".")
+            if kind in ("global", "link") and all(d.get("routeOnly") and d.get("name", d.get("domain")) in ("", ".")
                                       for d in domains):
-                print("risk|root-route")
+                print("route|global" if kind == "global" else "risk|root-route")
             else:
                 print("risk|split")
         if kind == "other":

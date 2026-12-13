@@ -36,8 +36,11 @@ case ${0##*/} in
             v=$(prop ipv4.dns)
             v=${v:-192.168.1.1}
             if [[ $(prop connection.dns-over-tls) == 0 ]]; then tls=no; else tls=yes; fi
-            printf '[{"resolvConfMode":"stub","dnsOverTLS":"yes","servers":[{"addressString":"45.90.28.0","name":"%s"}]},' "$(cat sni)"
+            printf '[{'
+            if [[ -f globalroot ]]; then printf '"searchDomains":[{"name":".","routeOnly":true}],'; fi
+            printf '"resolvConfMode":"stub","dnsOverTLS":"yes","servers":[{"addressString":"45.90.28.0","name":"%s"}]},' "$(cat sni)"
             printf '{"ifname":"eth0","dnsOverTLS":"%s","defaultRoute":true,' "$tls"
+            if [[ -f linkroot ]]; then printf '"searchDomains":[{"domain":".","routeOnly":true}],'; fi
             if [[ -f split ]]; then printf '"searchDomains":[{"domain":"corp.test","routeOnly":true}],'; fi
             active=${v%%,*}
             if [[ -f active ]]; then active=$(cat active); fi

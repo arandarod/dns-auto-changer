@@ -2,6 +2,19 @@
 
 **Manter o perfil do NextDNS configurado globalmente não garante que ele filtre todas as consultas.** Depois de uma troca, o computador terá dois caminhos possíveis para resolução. Um deles continuará usando o perfil atual pela porta 853. O outro usará o provedor escolhido no perfil da conexão.
 
+## Priorizar o NextDNS no Fedora
+
+Com o aplicativo instalado, NextDNS global em DoT estrito e sem rotas concorrentes, execute na raiz do projeto:
+
+```bash
+sudo ./nextdns-prioridade.py
+./nextdns-prioridade.py --verificar
+```
+
+O comando atualiza os módulos de rede, leitura e benchmark da instalação, cria apenas a rota `Domains=~.` em `/etc/systemd/resolved.conf.d/90-dns-auto-changer-nextdns.conf` e reinicia o systemd-resolved. Confere os endereços, nomes TLS e protocolo anteriores e consulta o serviço externo test.nextdns.io por HTTPS. Se a validação falhar, remove a nova rota e reinicia o serviço. A atualização dos módulos permanece. Para remover a prioridade antes de desinstalar, use `sudo ./nextdns-prioridade.py --desativar`.
+
+A troca automática continua escolhendo o DNS da conexão. As consultas comuns usam o NextDNS e não ganham a velocidade do vencedor. Se o NextDNS falhar, essas consultas podem falhar. Não há troca intencional para DNS sem filtro. O benchmark, a validação por interface, aplicativos com DNS próprio e rotas mais específicas podem usar outros caminhos. Outra rota `~.` no enlace pode reintroduzir a concorrência. Confira novamente após conectar uma VPN ou trocar de rede.
+
 ## Como o systemd-resolved escolhe
 
 A [documentação de roteamento do systemd-resolved](https://www.freedesktop.org/software/systemd/man/latest/systemd-resolved.service.html) define a escolha por escopo. Para nomes DNS unicast, depois de considerar respostas locais e cache, valem as seguintes regras.
@@ -52,7 +65,7 @@ resolvectl -i wlp2s0 --cache=no --stale-data=no --protocol=dns -t A query exampl
 
 O teste por interface ajuda a detectar um servidor do enlace inoperante, mesmo se o NextDNS continuar resolvendo pelo caminho global. `resolvectl status` e `resolvectl dns` podem mostrar o identificador do perfil. Oculte-o antes de compartilhar qualquer saída.
 
-A exceção padrão reconhece um conjunto global DoT estrito, com um único nome de perfil sob `dns.nextdns.io` e IPs compartilhados oficiais. Outros perfis globais são protegidos. A validação confere o conjunto global de IPs, nomes TLS e modo de criptografia antes e depois da mudança. O código não edita arquivos do resolved. O perfil do NetworkManager é alterado apenas em campos DNS e recebe [device reapply](https://networkmanager.dev/docs/api/latest/nmcli.html).
+A exceção padrão reconhece um conjunto global DoT estrito, com um único nome de perfil sob `dns.nextdns.io` e IPs compartilhados oficiais. Outros perfis globais são protegidos. A validação confere o conjunto global de IPs, nomes TLS e modo de criptografia antes e depois da mudança. A troca automática não edita arquivos do resolved. O perfil do NetworkManager é alterado apenas em campos DNS e recebe [device reapply](https://networkmanager.dev/docs/api/latest/nmcli.html).
 
-Se o uso exclusivo dos filtros for indispensável, desative a automação, restaure a configuração anterior e confira as rotas. Desativar a automação por si só não desfaz uma troca anterior. Navegadores com DoH próprio, aplicativos que consultam servidores diretamente e VPNs podem adotar caminhos independentes do resolved.
+Confira as rotas antes de confiar nos filtros. Desativar a automação por si só não desfaz uma troca anterior. Navegadores com DoH próprio, aplicativos que consultam servidores diretamente e VPNs podem adotar caminhos independentes do resolved.
 

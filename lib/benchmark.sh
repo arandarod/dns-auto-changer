@@ -126,7 +126,7 @@ make_report() {
     printf 'DNS do enlace %s (%s) • global %s (%s)\n' "$(plain_ips "$LINK")" "$LINK_PROTO" \
         "$(plain_ips "$GLOBAL")" "$GLOBAL_PROTO"
     if [[ $GLOBAL != - && -n $NEXT_HOST ]]; then
-        echo "O enlace pode responder fora dos filtros do NextDNS global."
+        nextdns_status
     fi
     if pick_winner manual; then
         printf 'Vencedor (%s) %s • %s ms • IP %s\n' "$PROTO" "${NAMES[$WINNER]}" "$WIN_SCORE" "${WIN_IPS%%,*}"
